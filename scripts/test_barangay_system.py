@@ -6,6 +6,8 @@ Test script to verify the barangay-based hotspot system
 import sys
 
 sys.path.insert(0, ".")
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
 
 from app import create_app
 from app.services.hotspot_service import (
@@ -27,6 +29,8 @@ def test_barangay_lookup():
 
     for barangay in test_cases:
         result = get_district_from_barangay(barangay)
+        assert result is not None
+        assert result["district_id"] in range(1, 7)
         print(f"✓ Barangay {barangay:3d} → {result['district_name'][:30]:30s}")
 
     print("\n✅ Barangay lookup test PASSED")
@@ -100,6 +104,14 @@ def test_hotspot_calculation():
     print(f"Testing with {len(sample_cases)} sample incidents...")
 
     result = get_location_hotspots_by_barangay(sample_cases, minimum_incidents=2)
+    assert result["status"] == "success"
+    assert result["total_hotspots"] == 4
+    assert {hotspot["barangay_number"] for hotspot in result["hotspots"]} == {
+        10,
+        25,
+        150,
+        400,
+    }
 
     print(f"\nResult Status: {result['status']}")
     print(f"Hotspots Found: {result['total_hotspots']}")
@@ -140,10 +152,15 @@ def test_barangay_statistics():
     ]
 
     result = get_barangay_statistics(sample_cases)
+    assert result["status"] == "success"
+    statistics = result["statistics"]
+    assert statistics["total_incidents"] == 5
+    assert statistics["total_locations"] == 1
+    assert statistics["hotspot_locations"] == 1
 
     print(f"Statistics Status: {result['status']}")
-    print(f"Total Incidents: {result.get('total_incidents', 0)}")
-    print(f"Barangays with Incidents: {result.get('barangays_with_incidents', 0)}")
+    print(f"Total Incidents: {statistics['total_incidents']}")
+    print(f"Barangays with Incidents: {statistics['total_locations']}")
 
     print("\n✅ Statistics test PASSED")
 
@@ -156,6 +173,9 @@ def test_manila_districts():
 
     result = get_all_districts()
     districts = result.get("districts", [])
+    assert result["status"] == "success"
+    assert len(districts) == 6
+    assert sum(district["barangay_count"] for district in districts) == 905
 
     print(f"Total Districts Configured: {len(districts)}")
     print("-" * 60)
@@ -189,10 +209,9 @@ def test_case_data_structure():
     # Verify it works with hotspot function
     result = get_location_hotspots_by_barangay([sample_case] * 5, minimum_incidents=2)
 
-    if result["status"] == "success":
-        print("\n✅ Case data structure test PASSED")
-    else:
-        print(f"\n❌ Case data structure test FAILED: {result}")
+    assert result["status"] == "success"
+    assert result["total_hotspots"] == 1
+    print("\n✅ Case data structure test PASSED")
 
 
 def main():

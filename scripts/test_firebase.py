@@ -1,21 +1,19 @@
-import os
-import firebase_admin
-from firebase_admin import credentials, firestore
+import sys
 from datetime import datetime
+from pathlib import Path
 
-# Path to the JSON key we just saved
-key_path = os.path.join(os.path.dirname(__file__), "firebase-key.json")
+from dotenv import load_dotenv
 
-try:
-    # Initialize Firebase
-    cred = credentials.Certificate(key_path)
-    firebase_admin.initialize_app(cred)
-    db = firestore.client()
+load_dotenv()
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-    print("✅ Successfully connected to Firebase!")
-    print("⏳ Pushing a test case to the cloud...")
+from app.services.firebase_sync import init_firebase, sync_case
 
-    # Data to push
+
+def main():
+    if not init_firebase():
+        raise SystemExit("Firebase sync is disabled or credentials are unavailable.")
+
     test_case = {
         "reference_no": "TEST-SYNC-001",
         "complainant_name": "Juan Dela Cruz",
@@ -25,18 +23,15 @@ try:
         "vehicle_type": "Motor",
         "vehicle_details": "Honda Click 125i, Black",
         "status": "Unsolved",
-        "narrative": "This is an automated test to verify real-time syncing.",
-        "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "narrative": "Automated Firebase connectivity test.",
+        "created_at": datetime.now().isoformat(),
     }
 
-    # Push to 'cases' collection
-    doc_ref = db.collection("cases").document("TEST-SYNC-001")
-    doc_ref.set(test_case)
+    if not sync_case("TEST-SYNC-001", test_case):
+        raise SystemExit("Firebase test write failed.")
 
-    print("🚀 Boom! Data pushed successfully.")
-    print(
-        "👉 Look at your Firebase Console right now. You should see a 'cases' collection appear with your test data!"
-    )
+    print("Firebase connectivity test passed.")
 
-except Exception as e:
-    print("❌ Error:", e)
+
+if __name__ == "__main__":
+    main()

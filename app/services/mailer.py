@@ -177,6 +177,35 @@ def send_reference_email(
         return False, f"Email delivery failed: {exc}"
 
 
+def send_password_reset_email(
+    recipient: str,
+    username: str,
+    temporary_password: str,
+) -> tuple[bool, str]:
+    """Email a temporary password for an account reset."""
+    if not current_app.config.get("MAIL_USERNAME"):
+        return False, "Email not configured — MAIL_USERNAME is missing in .env."
+
+    try:
+        msg = Message(
+            subject="[PNP ACU] Temporary password reset",
+            recipients=[recipient],
+            body=(
+                "Anti-Carnapping Unit — Manila Police District\n\n"
+                f"Username: {username}\n"
+                f"Temporary password: {temporary_password}\n\n"
+                "Sign in with this temporary password, then set a new personal password.\n"
+                "If you did not request this reset, contact your system administrator."
+            ),
+            sender=current_app.config.get("MAIL_USERNAME"),
+        )
+        mail.send(msg)
+        return True, "Temporary password sent."
+    except Exception as exc:
+        current_app.logger.error(f"Password reset email error to {recipient}: {exc}")
+        return False, f"Email delivery failed: {exc}"
+
+
 _STATUS_HTML_TEMPLATE = """\
 <!DOCTYPE html>
 <html lang="en">

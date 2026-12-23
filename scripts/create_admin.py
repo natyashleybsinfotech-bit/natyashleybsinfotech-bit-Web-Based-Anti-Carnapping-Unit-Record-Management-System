@@ -1,64 +1,53 @@
-import mysql.connector
-import bcrypt
+import argparse
+import getpass
 import os
 
-# Database connection details (matches your .env)
-DB_HOST = "localhost"
-DB_USER = "root"
-DB_PASS = ""
-DB_NAME = "carnapping_db"
+import bcrypt
+import MySQLdb
+from dotenv import load_dotenv
 
 
-def create_default_admin():
+def main():
+    parser = argparse.ArgumentParser(description="Create an initial admin account")
+    parser.add_argument("--username", default="admin")
+    parser.add_argument("--full-name", default="System Admin")
+    parser.add_argument("--email", default="admin@mpd.gov.ph")
+    args = parser.parse_args()
+
+    password = getpass.getpass("Admin password: ")
+    if not password:
+        parser.error("A password is required")
+
+    load_dotenv()
+    connection = MySQLdb.connect(
+        host=os.getenv("MYSQL_HOST", "localhost"),
+        user=os.getenv("MYSQL_USER", "root"),
+        passwd=os.getenv("MYSQL_PASSWORD", ""),
+        db=os.getenv("MYSQL_DB", "carnapping_db"),
+    )
+
     try:
-        # Connect to MySQL
-        conn = mysql.connector.connect(
-            host=DB_HOST, user=DB_USER, password=DB_PASS, database=DB_NAME
-        )
-        cursor = conn.cursor()
+        cursor = connection.cursor()
+        cursor.execute("SELECT id FROM users WHERE username=%s", (args.username,))
+        if cursor.fetchone():
+            parser.error(f"Username '{args.username}' already exists")
 
-        # Admin details
-        username = "admin"
-        password = "password123"
-        hashed_password = bcrypt.hashpw(
+        password_hash = bcrypt.hashpw(
             password.encode("utf-8"), bcrypt.gensalt()
         ).decode("utf-8")
-
-        # Check if admin already exists
-        cursor.execute("SELECT id FROM users WHERE username = %s", (username,))
-        result = cursor.fetchone()
-
-        if result:
-            print("❌ Admin user already exists!")
-        else:
-            # Insert admin user
-            query = """
-            INSERT INTO users (full_name, email, role, password_hash, username, is_active, force_password_change)
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
+        cursor.execute(
             """
-            values = (
-                "System Admin",
-                "admin@mpd.gov.ph",
-                "admin",
-                hashed_password,
-                username,
-                1,
-                0,
-            )
-
-            cursor.execute(query, values)
-            conn.commit()
-            print("✅ Default admin created successfully!")
-            print(f"👉 Username: {username}")
-            print(f"👉 Password: {password}")
-
-    except mysql.connector.Error as err:
-        print(f"❌ Database error: {err}")
+            INSERT INTO users
+                (full_name, email, role, password_hash, username, is_active, force_password_change)
+            VALUES (%s, %s, 'admin', %s, %s, 1, 0)
+            """,
+            (args.full_name, args.email, password_hash, args.username),
+        )
+        connection.commit()
+        print(f"Admin '{args.username}' created successfully.")
     finally:
-        if "conn" in locals() and conn.is_connected():
-            cursor.close()
-            conn.close()
+        connection.close()
 
 
 if __name__ == "__main__":
-    create_default_admin()
+    main()

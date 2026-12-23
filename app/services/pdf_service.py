@@ -151,7 +151,3 @@ def manage_database_backup(action="backup", backup_path=None):
     except Exception as e:
         current_app.logger.error(f"Database backup/recovery error: {str(e)}")
         return {"status": "error", "message": str(e)}
-
-
-# Legacy Cloudflare sync function has been removed and replaced with Supabase
-# See: app/services/cloud_sync_service.py and app/services/supabase_realtime_sync.py

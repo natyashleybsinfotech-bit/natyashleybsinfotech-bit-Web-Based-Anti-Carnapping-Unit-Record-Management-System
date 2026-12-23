@@ -12,5 +12,6 @@ config/firebase-key.json
 firebase-credentials.json
 app/static/qr/*
 app/static/exports/*
+app/static/backups/*
 **/__pycache__/
 ngrok.exe

@@ -286,10 +286,8 @@ def get_all_districts():
 
 
 def save_hotspots_to_db(hotspots_data):
-    """Save generated hotspots to local database and sync to Supabase."""
+    """Save generated hotspots to the local database."""
     from app import mysql
-    from app.services.supabase_realtime_sync import supabase_sync
-    import json
 
     try:
         if not hotspots_data or not isinstance(hotspots_data, list):
@@ -299,8 +297,6 @@ def save_hotspots_to_db(hotspots_data):
 
         # Clear existing hotspot snapshot data
         cur.execute("DELETE FROM hotspot")
-
-        records_to_sync = []
 
         for hs in hotspots_data:
             barangay_name = hs.get("barangay_name")
@@ -323,45 +319,12 @@ def save_hotspots_to_db(hotspots_data):
                 ),
             )
 
-            # Fetch the generated ID
-            new_id = cur.lastrowid
-
-            records_to_sync.append(
-                {
-                    "Hotspot_ID": new_id,
-                    "barangay_name": barangay_name,
-                    "district_name": district_name,
-                    "period_type": "monthly",
-                    "risk_level": risk_level,
-                    "total_cases": total_cases,
-                    "resolution_rate": resolution_rate,
-                }
-            )
-
         mysql.connection.commit()
         cur.close()
 
-        # Sync to Supabase cloud using batch upsert
-        if supabase_sync and supabase_sync.is_ready():
-            # First, clear the Supabase cloud table so we don't accumulate duplicates
-            try:
-                # Use a dummy condition that is always true to delete all rows
-                supabase_sync.client.table("hotspot").delete().neq(
-                    "Hotspot_ID", -1
-                ).execute()
-            except Exception as se:
-                current_app.logger.warning(
-                    f"Could not clear Supabase hotspot table: {se}"
-                )
-
-            if records_to_sync:
-                supabase_sync.batch_sync_to_supabase(
-                    "hotspot", records_to_sync, "insert"
-                )
-
         return {
             "status": "success",
-            "message": f"Saved {len(records_to_sync)} hotspots",
+            "message": f"Saved {len(hotspots_data)} hotspots",
         }
 
     except Exception as e:

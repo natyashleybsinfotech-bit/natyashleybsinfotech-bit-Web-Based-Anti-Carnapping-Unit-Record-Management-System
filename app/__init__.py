@@ -2,7 +2,7 @@ import os
 import logging
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
-from flask import Flask
+from flask import Flask, request
 from flask_mysqldb import MySQL
 from flask_mail import Mail
 from dotenv import load_dotenv
@@ -29,14 +29,14 @@ def create_app():
     app.config["MAIL_PASSWORD"] = os.getenv("MAIL_PASSWORD", "")
     app.config["BASE_URL"] = os.getenv("BASE_URL", "http://127.0.0.1:5000")
     app.config["TIMEZONE"] = "Asia/Manila"  # Philippines timezone (UTC+8)
-
-    # Supabase (kept for reference / fallback)
-    app.config["SUPABASE_URL"] = os.getenv("SUPABASE_URL", "")
-    app.config["SUPABASE_ANON_KEY"] = os.getenv("SUPABASE_ANON_KEY", "")
-    app.config["SUPABASE_SERVICE_KEY"] = os.getenv("SUPABASE_SERVICE_KEY", "")
-    app.config["SUPABASE_SYNC_ENABLED"] = (
-        os.getenv("SUPABASE_SYNC_ENABLED", "False") == "True"
-    )
+    app.config["API_CORS_ORIGINS"] = {
+        origin.strip()
+        for origin in os.getenv(
+            "API_CORS_ORIGINS",
+            "http://localhost:5173,http://127.0.0.1:5173",
+        ).split(",")
+        if origin.strip()
+    }
 
     # Firebase Firestore (primary cloud DB)
     app.config["FIREBASE_CREDENTIALS_PATH"] = os.getenv(
@@ -53,6 +53,8 @@ def create_app():
     @app.before_request
     def set_mysql_timezone():
         """Ensure MySQL session uses Philippines timezone (UTC+8)"""
+        if request.method == "OPTIONS":
+            return None
         try:
             cur = mysql.connection.cursor()
             cur.execute("SET time_zone='+08:00'")
@@ -61,9 +63,28 @@ def create_app():
         except Exception as e:
             app.logger.debug(f"MySQL timezone note: {e}")
 
-    from .routes import bp
+    @app.after_request
+    def add_api_cors_headers(response):
+        origin = request.headers.get("Origin")
+        if (
+            request.path.startswith("/api/")
+            and origin in app.config["API_CORS_ORIGINS"]
+        ):
+            response.headers["Access-Control-Allow-Origin"] = origin
+            response.headers["Access-Control-Allow-Credentials"] = "true"
+            response.headers["Access-Control-Allow-Methods"] = (
+                "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+            )
+            response.headers["Access-Control-Allow-Headers"] = request.headers.get(
+                "Access-Control-Request-Headers", "Content-Type"
+            )
+            response.headers["Access-Control-Max-Age"] = "600"
+            response.headers.add("Vary", "Origin")
+        return response
 
-    app.register_blueprint(bp)
+    from .api_routes import api
+
+    app.register_blueprint(api)
 
     # Initialize Firebase Firestore sync
     with app.app_context():

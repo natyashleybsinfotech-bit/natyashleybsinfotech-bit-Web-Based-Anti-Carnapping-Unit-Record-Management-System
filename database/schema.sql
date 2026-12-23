@@ -102,6 +102,7 @@ CREATE TABLE IF NOT EXISTS cases (
     -- Timestamps
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    last_processed_at TIMESTAMP NULL DEFAULT NULL,
 
     FOREIGN KEY (assigned_officer_id) REFERENCES users(id) ON DELETE SET NULL,
     FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE CASCADE,
@@ -177,7 +178,8 @@ ALTER TABLE cases
     ADD COLUMN IF NOT EXISTS blotter_entry_no VARCHAR(100) AFTER station_concern_id,
     ADD COLUMN IF NOT EXISTS vehicle_type ENUM('Motor','Vehicle') DEFAULT NULL AFTER blotter_entry_no,
     ADD COLUMN IF NOT EXISTS ioc VARCHAR(150) AFTER assigned_officer_id,
-    ADD COLUMN IF NOT EXISTS suspect_details TEXT AFTER ioc;
+    ADD COLUMN IF NOT EXISTS suspect_details TEXT AFTER ioc,
+    ADD COLUMN IF NOT EXISTS last_processed_at TIMESTAMP NULL DEFAULT NULL AFTER updated_at;
 
 -- Change status ENUM (preserves existing data, old values map to Unsolved)
 ALTER TABLE cases MODIFY COLUMN status ENUM('Unsolved','Solved','Cleared','Pending','Ongoing','Closed') DEFAULT 'Unsolved';
